@@ -1,9 +1,30 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
+from sqlalchemy import text
 
 db = SQLAlchemy()
 login_manager = LoginManager()
+
+
+def _ensure_task_created_at_column():
+    """Safely add created_at to existing SQLite task table if missing."""
+    try:
+        columns = [
+            row[1]
+            for row in db.session.execute(text("PRAGMA table_info(task)")).fetchall()
+        ]
+        if columns and "created_at" not in columns:
+            db.session.execute(text("ALTER TABLE task ADD COLUMN created_at DATETIME"))
+            db.session.execute(
+                text(
+                    "UPDATE task SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL"
+                )
+            )
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+
 
 def create_app():
     app = Flask(__name__)
@@ -20,5 +41,9 @@ def create_app():
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(tasks_bp)
+
+    with app.app_context():
+        db.create_all()
+        _ensure_task_created_at_column()
 
     return app

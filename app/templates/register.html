@@ -1,24 +1,40 @@
 {% extends 'base.html' %}
 
+{% block title %}Create Account — TaskFlow{% endblock %}
+
 {% block content %}
-<div class="card">
-    <h2>Register</h2>
-    <form method="POST" action="{{ url_for('auth.register') }}">
-        <div class="form-group">
-            <label for="username">Username</label>
-            <input type="text" id="username" name="username" placeholder="Choose a username" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" placeholder="Choose a password" required>
+<section class="auth-wrapper">
+    <div class="card auth-card">
+        <div class="card-header">
+            <div class="auth-badge" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+            </div>
+            <h1>Create an account</h1>
+            <p class="card-subtitle">Start organizing your tasks with TaskFlow</p>
         </div>
 
-        <button type="submit" class="btn btn-primary">Register</button>
-    </form>
-    
-    <div class="auth-redirect">
-        Already have an account? <a href="{{ url_for('auth.login') }}">Login here</a>
+        <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Choose a username" autocomplete="username" required autofocus>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Choose a strong password" autocomplete="new-password" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        </form>
+
+        <div class="auth-redirect">
+            Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        </div>
     </div>
-</div>
+</section>
 {% endblock %}

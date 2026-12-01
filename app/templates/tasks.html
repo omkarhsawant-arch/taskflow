@@ -1,30 +1,156 @@
 {% extends 'base.html' %}
 
+{% block title %}My Tasks — TaskFlow{% endblock %}
+
 {% block content %}
-<div class="card tasks-card">
-    <h2>Your To-Do List</h2>
+{% set total_tasks = tasks|length %}
+{% set completed_tasks = tasks|selectattr('completed')|list|length %}
+{% set progress_pct = ((completed_tasks / total_tasks) * 100)|round|int if total_tasks > 0 else 0 %}
 
-    <form method="POST" action="{{ url_for('tasks.add_task') }}" class="add-task-form">
-        <input type="text" name="title" placeholder="New Task..." required>
-        <button type="submit" class="btn btn-primary">Add Task</button>
-    </form>
-
-    <ul class="task-list">
-        {% for task in tasks %}
-            <li class="task-item">
-                <span class="task-title {% if task.completed %}done{% endif %}">{{ task.title }}</span>
-                <div class="task-actions">
-                    <a href="{{ url_for('tasks.toggle_task', task_id=task.id) }}" class="btn btn-action btn-toggle {% if task.completed %}completed{% endif %}">
-                        {% if task.completed %}Undo{% else %}Done{% endif %}
-                    </a>
-                    <a href="{{ url_for('tasks.delete_task', task_id=task.id) }}" class="btn btn-action btn-delete">
-                        Delete
-                    </a>
+<section class="dashboard-grid" data-stats-url="{{ url_for('tasks.get_stats') }}">
+    <!-- Left Column: Analytics Charts -->
+    <aside class="analytics-column" aria-label="Task analytics">
+        <!-- Line Chart: Completion % Over Time -->
+        <div class="card chart-card">
+            <div class="chart-header">
+                <div>
+                    <h2>Completion Trend</h2>
+                    <p class="card-subtitle">% of tasks completed per day</p>
                 </div>
-            </li>
-        {% else %}
-            <li class="no-tasks">No tasks yet! Add one above.</li>
-        {% endfor %}
-    </ul>
-</div>
+                <div class="chart-controls">
+                    <label for="range-select" class="sr-only">Select date range</label>
+                    <select id="range-select" class="select-control" aria-label="Select date range">
+                        <option value="7" selected>Last 7 days</option>
+                        <option value="14">Last 2 weeks</option>
+                        <option value="30">Last 30 days</option>
+                        <option value="90">Last 90 days</option>
+                        <option value="365">Last 1 year</option>
+                    </select>
+                </div>
+            </div>
+            <div class="chart-canvas-wrap">
+                <canvas id="completionLineChart" aria-label="Completion percentage line chart"></canvas>
+            </div>
+            <p class="chart-hint">Click any date point to inspect that day's breakdown below.</p>
+        </div>
+
+        <!-- Pie Chart: Daily Completed vs Pending -->
+        <div class="card chart-card">
+            <div class="chart-header">
+                <div>
+                    <h2>Daily Breakdown</h2>
+                    <p class="card-subtitle" id="pie-date-subtitle">Completed vs Pending</p>
+                </div>
+                <div class="chart-controls">
+                    <label for="pie-date-input" class="sr-only">Select day</label>
+                    <input type="date" id="pie-date-input" class="date-control" value="{{ today_iso }}" aria-label="Select day for pie chart">
+                </div>
+            </div>
+            <div class="chart-canvas-wrap pie-wrap">
+                <canvas id="dailyPieChart" aria-label="Daily completed vs pending pie chart"></canvas>
+                <div id="pie-empty-state" class="pie-empty-state" hidden>
+                    No tasks recorded for this day.
+                </div>
+            </div>
+            <div class="pie-legend-stats" id="pie-legend-stats">
+                <span class="legend-chip legend-completed">
+                    <span class="dot"></span>
+                    Completed: <strong id="pie-completed-count">0</strong>
+                </span>
+                <span class="legend-chip legend-pending">
+                    <span class="dot"></span>
+                    Pending: <strong id="pie-pending-count">0</strong>
+                </span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Column: Task List -->
+    <div class="tasks-column">
+        <div class="card tasks-card">
+            <div class="tasks-header">
+                <div>
+                    <h1>Your Tasks</h1>
+                    <p class="card-subtitle">Keep track of what matters today</p>
+                </div>
+                <div class="tasks-stats" aria-label="Task completion summary">
+                    <span class="stat-pill">
+                        <strong>{{ completed_tasks }}</strong> of <strong>{{ total_tasks }}</strong> done
+                    </span>
+                </div>
+            </div>
+
+            {% if total_tasks > 0 %}
+            <div class="progress-track" role="progressbar" aria-valuenow="{{ progress_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Task completion progress">
+                <div class="progress-fill" data-progress="{{ progress_pct }}"></div>
+            </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('tasks.add_task') }}" class="add-task-form">
+                <div class="add-task-input-group">
+                    <input type="text" name="title" placeholder="What needs to be done?" aria-label="New task title" required>
+                    <button type="submit" class="btn btn-primary btn-add">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Add Task</span>
+                    </button>
+                </div>
+            </form>
+
+            <ul class="task-list">
+                {% for task in tasks %}
+                    <li class="task-item {% if task.completed %}is-done{% endif %}">
+                        <div class="task-main">
+                            <a href="{{ url_for('tasks.toggle_task', task_id=task.id) }}" class="task-check {% if task.completed %}checked{% endif %}" aria-label="{% if task.completed %}Mark {{ task.title }} as incomplete{% else %}Mark {{ task.title }} as complete{% endif %}">
+                                {% if task.completed %}
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                {% endif %}
+                            </a>
+                            <div class="task-text-wrap">
+                                <span class="task-title {% if task.completed %}done{% endif %}">{{ task.title }}</span>
+                                {% if task.created_at %}
+                                    <span class="task-date">{{ task.created_at.strftime('%b %d, %Y') }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="task-actions">
+                            <a href="{{ url_for('tasks.toggle_task', task_id=task.id) }}" class="btn-action btn-toggle {% if task.completed %}completed{% endif %}">
+                                {% if task.completed %}Undo{% else %}Done{% endif %}
+                            </a>
+                            <a href="{{ url_for('tasks.delete_task', task_id=task.id) }}" class="btn-action btn-delete" aria-label="Delete {{ task.title }}">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                </svg>
+                                <span>Delete</span>
+                            </a>
+                        </div>
+                    </li>
+                {% else %}
+                    <li class="no-tasks">
+                        <div class="empty-state">
+                            <div class="empty-icon" aria-hidden="true">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                            </div>
+                            <h3>All caught up!</h3>
+                            <p>No tasks yet. Add your first task above to get started.</p>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 {% endblock %}
