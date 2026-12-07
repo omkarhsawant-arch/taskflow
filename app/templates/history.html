@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Task History — TaskFlow{% endblock %}
+
+{% block content %}
+<section class="history-wrapper">
+    <div class="history-page-header">
+        <div>
+            <h1>Task History</h1>
+            <p class="card-subtitle">Day-by-day record of your tasks and their completion status</p>
+        </div>
+        <a href="{{ url_for('tasks.get_tasks') }}" class="btn btn-primary btn-back-today">Back to Today</a>
+    </div>
+
+    {% if history_days %}
+        <div class="history-days-list">
+            {% for day in history_days %}
+                <article class="card history-day-card">
+                    <div class="history-day-header">
+                        <div class="history-day-title-group">
+                            <span class="history-relative-badge {% if day.relative_label == 'Today' %}is-today{% endif %}">{{ day.relative_label }}</span>
+                            <h2>{{ day.date_display }}</h2>
+                        </div>
+                        <div class="history-day-meta">
+                            <span class="stat-pill">
+                                <strong>{{ day.completed_count }}</strong> / <strong>{{ day.total_count }}</strong> completed ({{ day.pct }}%)
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="progress-track history-progress" role="progressbar" aria-valuenow="{{ day.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Completion for {{ day.date_display }}">
+                        <div class="progress-fill" data-progress="{{ day.pct }}"></div>
+                    </div>
+
+                    <ul class="task-list history-task-list">
+                        {% for task in day.tasks %}
+                            <li class="task-item {% if task.completed %}is-done{% endif %}">
+                                <div class="task-main">
+                                    <span class="status-badge {% if task.completed %}status-completed{% else %}status-pending{% endif %}">
+                                        {% if task.completed %}Completed{% else %}Pending{% endif %}
+                                    </span>
+                                    <span class="task-title {% if task.completed %}done{% endif %}">{{ task.title }}</span>
+                                </div>
+                                <div class="task-actions">
+                                    <a href="{{ url_for('tasks.toggle_task', task_id=task.id, next='history') }}" class="btn-action btn-toggle {% if task.completed %}completed{% endif %}">
+                                        {% if task.completed %}Undo{% else %}Done{% endif %}
+                                    </a>
+                                    <a href="{{ url_for('tasks.delete_task', task_id=task.id, next='history') }}" class="btn-action btn-delete" aria-label="Delete {{ task.title }}">
+                                        <span>Delete</span>
+                                    </a>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card">
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </div>
+                <h3>No task history yet</h3>
+                <p>Tasks you add each day will be archived here automatically.</p>
+            </div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

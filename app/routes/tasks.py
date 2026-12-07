@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from app import db
@@ -11,19 +11,79 @@ tasks_bp = Blueprint('tasks', __name__)
 @tasks_bp.route('/')
 @login_required
 def get_tasks():
+    today = date.today()
+    today_start = datetime.combine(today, time.min)
+    tomorrow_start = today_start + timedelta(days=1)
+
     tasks = (
+        Task.query.filter(
+            Task.user_id == current_user.id,
+            Task.created_at >= today_start,
+            Task.created_at < tomorrow_start,
+        )
+        .order_by(Task.created_at.desc(), Task.id.desc())
+        .all()
+    )
+    return render_template(
+        'tasks.html',
+        tasks=tasks,
+        today_iso=today.isoformat(),
+        today_display=today.strftime('%b %d, %Y'),
+    )
+
+
+@tasks_bp.route('/history')
+@login_required
+def get_history():
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+
+    all_tasks = (
         Task.query.filter_by(user_id=current_user.id)
         .order_by(Task.created_at.desc(), Task.id.desc())
         .all()
     )
-    return render_template('tasks.html', tasks=tasks, today_iso=date.today().isoformat())
+
+    grouped = defaultdict(list)
+    for task in all_tasks:
+        task_day = task.created_at.date() if task.created_at else today
+        grouped[task_day].append(task)
+
+    history_days = []
+    for day in sorted(grouped.keys(), reverse=True):
+        day_tasks = grouped[day]
+        completed_count = sum(1 for t in day_tasks if t.completed)
+        total_count = len(day_tasks)
+        pct = round((completed_count / total_count) * 100) if total_count > 0 else 0
+
+        if day == today:
+            relative_label = 'Today'
+        elif day == yesterday:
+            relative_label = 'Yesterday'
+        else:
+            relative_label = day.strftime('%A')
+
+        history_days.append(
+            {
+                'date_iso': day.isoformat(),
+                'date_display': day.strftime('%b %d, %Y'),
+                'relative_label': relative_label,
+                'tasks': day_tasks,
+                'completed_count': completed_count,
+                'total_count': total_count,
+                'pending_count': total_count - completed_count,
+                'pct': pct,
+            }
+        )
+
+    return render_template('history.html', history_days=history_days)
 
 
 @tasks_bp.route('/add', methods=['POST'])
 @login_required
 def add_task():
     title = request.form.get('title')
-    if title:
+    if title and title.strip():
         new_task = Task(title=title.strip(), user_id=current_user.id)
         db.session.add(new_task)
         db.session.commit()
@@ -37,6 +97,8 @@ def toggle_task(task_id):
     if task.user_id == current_user.id:
         task.completed = not task.completed
         db.session.commit()
+    if request.args.get('next') == 'history':
+        return redirect(url_for('tasks.get_history'))
     return redirect(url_for('tasks.get_tasks'))
 
 
@@ -47,6 +109,8 @@ def delete_task(task_id):
     if task.user_id == current_user.id:
         db.session.delete(task)
         db.session.commit()
+    if request.args.get('next') == 'history':
+        return redirect(url_for('tasks.get_history'))
     return redirect(url_for('tasks.get_tasks'))
 
 
