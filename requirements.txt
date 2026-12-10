@@ -3,4 +3,4 @@ Flask-SQLAlchemy
 Flask-Login
 SQLAlchemy
 gunicorn
-psycopg2-binary
+psycopg[binary]
